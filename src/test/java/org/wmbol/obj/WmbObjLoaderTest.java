@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -26,62 +25,21 @@ class WmbObjLoaderTest {
      */
     @Test
     void parsePossibleTypes() {
-        final List<String> callbacks = new ArrayList<>();
+        final TestObjLoadConsumer consumer = new TestObjLoadConsumer();
+        new WmbObjLoader(consumer).load(loadResource("/org/wmbol/obj/parsePossibleTypes.obj"));
 
-        new WmbObjLoader(new IWmbObjLoadConsumer() {
+        Assertions.assertEquals(List.of(), consumer.getErrors());
+        Assertions.assertEquals(List.of(), consumer.getWarnings());
 
-            @Override
-            public void consumeError(String message) {
-                Assertions.fail("Error during parsing: " + message);
-            }
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Vertex(0.0f, 1.0f, 2.0f, 0.0f)),
+                consumer.getVertices());
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.TextureCoordinate(3.0f, 4.0f, 0.0f)),
+                consumer.getTextureCoordinates());
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Normal(5.0f, 6.0f, 7.0f)),
+                consumer.getNormals());
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Face(0, 0, 0, 0, 0, 0, 0, 0, 0)),
+                consumer.getFaces());
 
-            @Override
-            public void consumeWarning(String message) {
-                Assertions.fail("Warning during parsing: " + message);
-            }
-
-            @Override
-            public void consumeV(float x, float y, float z, float w) {
-                callbacks.add("v");
-                Assertions.assertEquals(0.0f, x);
-                Assertions.assertEquals(1.0f, y);
-                Assertions.assertEquals(2.0f, z);
-                Assertions.assertEquals(0.0f, w);
-            }
-
-            @Override
-            public void consumeVT(float u, float v, float w) {
-                callbacks.add("vt");
-                Assertions.assertEquals(3.0f, u);
-                Assertions.assertEquals(4.0f, v);
-                Assertions.assertEquals(0.0f, w);
-            }
-
-            @Override
-            public void consumeVN(float x, float y, float z) {
-                callbacks.add("vn");
-                Assertions.assertEquals(5.0f, x);
-                Assertions.assertEquals(6.0f, y);
-                Assertions.assertEquals(7.0f, z);
-            }
-
-            @Override
-            public void consumeF(int aV, int aVT, int aVN, int bV, int bVT, int bVN, int cV, int cVT, int cVN) {
-                callbacks.add("f");
-                Assertions.assertEquals(0, aV);
-                Assertions.assertEquals(0, aVT);
-                Assertions.assertEquals(0, aVN);
-
-                Assertions.assertEquals(0, bV);
-                Assertions.assertEquals(0, bVT);
-                Assertions.assertEquals(0, bVN);
-
-                Assertions.assertEquals(0, cV);
-                Assertions.assertEquals(0, cVT);
-                Assertions.assertEquals(0, cVN);
-            }
-        }).load(loadResource("/org/wmbol/obj/parsePossibleTypes.obj"));
-
-        Assertions.assertEquals(List.of("v", "vt", "vn", "f"), callbacks);
+        Assertions.assertEquals(List.of("v", "vt", "vn", "f"), consumer.getCallbacks());
     }
 }
