@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Tests for the {@link WmbObjLoader} class.
@@ -12,8 +14,8 @@ import java.nio.charset.StandardCharsets;
 class WmbObjLoaderTest {
 
     private static String loadResource(String path) {
-        try (InputStream is = WmbObjLoaderTest.class.getResourceAsStream(path)) {
-            return new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        try (InputStream inputStream = WmbObjLoaderTest.class.getResourceAsStream(path)) {
+            return new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
         } catch (Exception exception) {
             throw new RuntimeException(exception);
         }
@@ -24,6 +26,8 @@ class WmbObjLoaderTest {
      */
     @Test
     void parsePossibleTypes() {
+        final List<String> callbacks = new ArrayList<>();
+
         new WmbObjLoader(new IWmbObjLoadConsumer() {
 
             @Override
@@ -38,6 +42,7 @@ class WmbObjLoaderTest {
 
             @Override
             public void consumeV(float x, float y, float z, float w) {
+                callbacks.add("v");
                 Assertions.assertEquals(0.0f, x);
                 Assertions.assertEquals(1.0f, y);
                 Assertions.assertEquals(2.0f, z);
@@ -46,6 +51,7 @@ class WmbObjLoaderTest {
 
             @Override
             public void consumeVT(float u, float v, float w) {
+                callbacks.add("vt");
                 Assertions.assertEquals(3.0f, u);
                 Assertions.assertEquals(4.0f, v);
                 Assertions.assertEquals(0.0f, w);
@@ -53,6 +59,7 @@ class WmbObjLoaderTest {
 
             @Override
             public void consumeVN(float x, float y, float z) {
+                callbacks.add("vn");
                 Assertions.assertEquals(5.0f, x);
                 Assertions.assertEquals(6.0f, y);
                 Assertions.assertEquals(7.0f, z);
@@ -60,6 +67,7 @@ class WmbObjLoaderTest {
 
             @Override
             public void consumeF(int aV, int aVT, int aVN, int bV, int bVT, int bVN, int cV, int cVT, int cVN) {
+                callbacks.add("f");
                 Assertions.assertEquals(0, aV);
                 Assertions.assertEquals(0, aVT);
                 Assertions.assertEquals(0, aVN);
@@ -73,5 +81,7 @@ class WmbObjLoaderTest {
                 Assertions.assertEquals(0, cVN);
             }
         }).load(loadResource("/org/wmbol/obj/parsePossibleTypes.obj"));
+
+        Assertions.assertEquals(List.of("v", "vt", "vn", "f"), callbacks);
     }
 }
