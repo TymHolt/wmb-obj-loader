@@ -144,7 +144,7 @@ public final class WmbObjLoader {
         int v = 0, vt = 0, vn = 0;
 
         v = parseInt(tokens.consume());
-        if (tokens.peek().equals("/")) {
+        if (!tokens.isEmpty() && tokens.peek().equals("/")) {
             tokens.consume();
 
             if (tokens.peek().equals("/")) {
@@ -153,7 +153,7 @@ public final class WmbObjLoader {
             } else {
                 vt = parseInt(tokens.consume());
 
-                if (tokens.peek().equals("/")) {
+                if (!tokens.isEmpty() && tokens.peek().equals("/")) {
                     tokens.consume();
                     vn = parseInt(tokens.consume());
                 }
