@@ -1,4 +1,5 @@
 # wmb-obj-loader
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
 
 The utility library for loading **Wavefront .obj** files in Java for the 
 [World Map Builder](https://github.com/TymHolt/world-map-builder) Project, contained as a dependency in the

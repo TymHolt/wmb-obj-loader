@@ -141,32 +141,26 @@ public final class WmbObjLoader {
     }
 
     private void handleFVertex(StringTokenStream tokens, int[] result) throws ObjErrorException {
-        int v = 0, vt = 0, vn = 0;
+        int vt = -1, vn = -1;
 
-        v = parseInt(tokens.consume());
-        if (tokens.peek().equals("/")) {
+        final int v = parseFaceIndex(tokens);
+        if (!tokens.isEmpty() && tokens.peek().equals("/")) {
             tokens.consume();
 
-            if (tokens.peek().equals("/")) {
+            if (!tokens.isEmpty() && tokens.peek().equals("/")) {
                 tokens.consume();
-                vn = parseInt(tokens.consume());
+                vn = parseFaceIndex(tokens);
             } else {
-                tokens.consume();
-                vt = parseInt(tokens.consume());
+                vt = parseFaceIndex(tokens);
 
-                if (tokens.peek().equals("/")) {
+                if (!tokens.isEmpty() && tokens.peek().equals("/")) {
                     tokens.consume();
-                    vn = parseInt(tokens.consume());
+                    vn = parseFaceIndex(tokens);
                 }
             }
         }
 
-        // OBJ indices are 1-based -> We want 0-based
-        v -= 1;
-        vt -= 1;
-        vn -= 1;
-
-        if (v >= this.geometryDataCount || vt >= this.textureDataCount || vn >= this.normalDataCount || v < 0)
+        if (v >= this.geometryDataCount || vt >= this.textureDataCount || vn >= this.normalDataCount)
             throw new ObjErrorException(String.format("Vertex indices out of bounds: %d %d %d", v, vt, vn));
 
         result[0] = v;
@@ -174,19 +168,31 @@ public final class WmbObjLoader {
         result[2] = vn;
     }
 
+    private static int parseFaceIndex(StringTokenStream tokens) throws ObjErrorException {
+        if (tokens.isEmpty())
+            throw new ObjErrorException("Malformed 'f' type, missing vertex index");
+
+        final int index = parseInt(tokens.consume());
+        if (index <= 0)
+            throw new ObjErrorException("Vertex indices out of bounds: " + index);
+
+        // OBJ indices are 1-based -> We want 0-based
+        return index - 1;
+    }
+
     private static float parseFloat(String string) throws ObjErrorException {
         try {
             return Float.parseFloat(string);
-        } catch (Exception exception) {
-            throw new ObjErrorException(exception.getMessage());
+        } catch (NumberFormatException numberFormatException) {
+            throw new ObjErrorException("Failed to parse float: " + string);
         }
     }
 
     private static int parseInt(String string) throws ObjErrorException {
         try {
             return Integer.parseInt(string);
-        } catch (Exception exception) {
-            throw new ObjErrorException(exception.getMessage());
+        } catch (NumberFormatException numberFormatException) {
+            throw new ObjErrorException("Failed to parse integer: " + string);
         }
     }
 
