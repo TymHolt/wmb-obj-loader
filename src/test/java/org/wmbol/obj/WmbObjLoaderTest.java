@@ -251,4 +251,169 @@ class WmbObjLoaderTest {
                 consumer.getVertices());
         Assertions.assertEquals(List.of(), consumer.getTextureCoordinates());
     }
+
+    private static TestObjLoadConsumer loadWithWarnings(String source, List<String> expectedWarnings,
+                                                        String... callbacks) {
+        final TestObjLoadConsumer consumer = new TestObjLoadConsumer();
+        Assertions.assertDoesNotThrow(() -> new WmbObjLoader(consumer).load(source));
+
+        Assertions.assertEquals(List.of(), consumer.getErrors());
+        Assertions.assertEquals(expectedWarnings, consumer.getWarnings());
+        Assertions.assertEquals(List.of(callbacks), consumer.getCallbacks());
+
+        return consumer;
+    }
+
+    @Test
+    void parseUnknownType() {
+        loadWithWarnings("unknown 1 2", List.of("Unknown type: unknown"), "warning");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"vp 0.1 0.2", "o Cube", "mtllib material.mtl", "usemtl material",
+            "l 1 2", "s off", "g group"})
+    void parseUnsupportedType(String source) {
+        final String type = source.substring(0, source.indexOf(' '));
+        loadWithWarnings(source, List.of("Type not implemented: " + type), "warning");
+    }
+
+    @Test
+    void parseUnexpectedCharacter() {
+        final TestObjLoadConsumer consumer = loadWithWarnings("v 1.0 2.0 3.0 @",
+                List.of("Unexpected char '@'"), "warning", "v");
+
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Vertex(1.0f, 2.0f, 3.0f, 0.0f)),
+                consumer.getVertices());
+    }
+
+    @Test
+    void continuesParsingAfterWarning() {
+        final TestObjLoadConsumer consumer = loadWithWarnings("""
+                v 1.0 2.0 3.0
+                unknown 1 2
+                vt 0.5 0.8
+                """, List.of("Unknown type: unknown"), "v", "warning", "vt");
+
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Vertex(1.0f, 2.0f, 3.0f, 0.0f)),
+                consumer.getVertices());
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.TextureCoordinate(0.5f, 0.8f, 0.0f)),
+                consumer.getTextureCoordinates());
+    }
+
+    @Test
+    void parseMultipleWarnings() {
+        final TestObjLoadConsumer consumer = loadWithWarnings("""
+                o Cube
+                unknown 1 2
+                @
+                v 1.0 2.0 3.0
+                """, List.of("Type not implemented: o", "Unknown type: unknown", "Unexpected char '@'"),
+                "warning", "warning", "warning", "v");
+
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Vertex(1.0f, 2.0f, 3.0f, 0.0f)),
+                consumer.getVertices());
+    }
+
+    @Test
+    void parseEmptySource() {
+        loadSuccessfully("");
+    }
+
+    @Test
+    void parseWhitespaceOnly() {
+        loadSuccessfully(" \t\r\n\n  \t\n ");
+    }
+
+    @Test
+    void parseComments() {
+        final TestObjLoadConsumer consumer = loadSuccessfully("""
+                # First comment
+                v 1.0 2.0 3.0
+                # Another comment
+                """, "v");
+
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Vertex(1.0f, 2.0f, 3.0f, 0.0f)),
+                consumer.getVertices());
+    }
+
+    @Test
+    void parseInlineComments() {
+        final TestObjLoadConsumer consumer = loadSuccessfully("""
+                v 1.0 2.0 3.0 # Vertex
+                vt 0.5 0.8 # Texture coordinate
+                """, "v", "vt");
+
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Vertex(1.0f, 2.0f, 3.0f, 0.0f)),
+                consumer.getVertices());
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.TextureCoordinate(0.5f, 0.8f, 0.0f)),
+                consumer.getTextureCoordinates());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"# Größe / Pfad @!?\nv 1.0 2.0 3.0", "v 1.0 2.0 3.0 # Größe / Pfad @!?"})
+    void parseCommentsWithSpecialCharacters(String source) {
+        final TestObjLoadConsumer consumer = loadSuccessfully(source, "v");
+
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Vertex(1.0f, 2.0f, 3.0f, 0.0f)),
+                consumer.getVertices());
+    }
+
+    @Test
+    void parseMultipleWhitespaces() {
+        final TestObjLoadConsumer consumer = loadSuccessfully("   v   1.0    2.0  3.0   \n\n", "v");
+
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Vertex(1.0f, 2.0f, 3.0f, 0.0f)),
+                consumer.getVertices());
+    }
+
+    @Test
+    void parseTabs() {
+        final TestObjLoadConsumer consumer = loadSuccessfully("\tv\t1.0\t\t2.0\t3.0\t", "v");
+
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Vertex(1.0f, 2.0f, 3.0f, 0.0f)),
+                consumer.getVertices());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\n", "\r\n"})
+    void parseLineEndings(String lineEnding) {
+        final String source = "v 1.0 2.0 3.0" + lineEnding + "v 4.0 5.0 6.0" + lineEnding;
+        final TestObjLoadConsumer consumer = loadSuccessfully(source, "v", "v");
+
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Vertex(1.0f, 2.0f, 3.0f, 0.0f),
+                new TestObjLoadConsumer.Vertex(4.0f, 5.0f, 6.0f, 0.0f)), consumer.getVertices());
+    }
+
+    @Test
+    void parseWithoutTrailingNewline() {
+        final TestObjLoadConsumer consumer = loadSuccessfully("v 1.0 2.0 3.0\nf 1 1 1", "v", "f");
+
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Face(0, -1, -1, 0, -1, -1, 0, -1, -1)),
+                consumer.getFaces());
+    }
+
+    @Test
+    void parseNegativeCoordinates() {
+        final TestObjLoadConsumer consumer = loadSuccessfully("""
+                v -1.0 -2.0 -3.0 -0.5
+                vt -0.5 -0.8 -0.2
+                vn -1.0 0.0 0.0
+                """, "v", "vt", "vn");
+
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Vertex(-1.0f, -2.0f, -3.0f, -0.5f)),
+                consumer.getVertices());
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.TextureCoordinate(-0.5f, -0.8f, -0.2f)),
+                consumer.getTextureCoordinates());
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Normal(-1.0f, 0.0f, 0.0f)),
+                consumer.getNormals());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"v 1.5e-3 2e3 -3E2", "v 1.5e-3 2e+3 -3E+2"})
+    void parseScientificNotation(String source) {
+        final TestObjLoadConsumer consumer = loadSuccessfully(source, "v");
+
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Vertex(0.0015f, 2000.0f, -300.0f, 0.0f)),
+                consumer.getVertices());
+    }
 }
