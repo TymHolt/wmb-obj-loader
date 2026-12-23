@@ -416,4 +416,112 @@ class WmbObjLoaderTest {
         Assertions.assertEquals(List.of(new TestObjLoadConsumer.Vertex(0.0015f, 2000.0f, -300.0f, 0.0f)),
                 consumer.getVertices());
     }
+
+    @Test
+    void loadMultipleSources() {
+        final TestObjLoadConsumer consumer = new TestObjLoadConsumer();
+        final WmbObjLoader loader = new WmbObjLoader(consumer);
+
+        loader.load("v 1.0 2.0 3.0\nf 1 1 1");
+        loader.load("v 4.0 5.0 6.0\nf 1 1 1");
+
+        Assertions.assertEquals(List.of(), consumer.getErrors());
+        Assertions.assertEquals(List.of(), consumer.getWarnings());
+        Assertions.assertEquals(List.of("v", "f", "v", "f"), consumer.getCallbacks());
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Vertex(1.0f, 2.0f, 3.0f, 0.0f),
+                new TestObjLoadConsumer.Vertex(4.0f, 5.0f, 6.0f, 0.0f)), consumer.getVertices());
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Face(0, -1, -1, 0, -1, -1, 0, -1, -1),
+                new TestObjLoadConsumer.Face(0, -1, -1, 0, -1, -1, 0, -1, -1)), consumer.getFaces());
+    }
+
+    private static void assertCounterReset(String firstSource, String secondSource, String expectedError,
+                                           String... callbacks) {
+        final TestObjLoadConsumer consumer = new TestObjLoadConsumer();
+        final WmbObjLoader loader = new WmbObjLoader(consumer);
+
+        loader.load(firstSource);
+        Assertions.assertEquals(List.of(), consumer.getErrors());
+        Assertions.assertEquals(List.of(), consumer.getWarnings());
+
+        loader.load(secondSource);
+        Assertions.assertEquals(List.of(expectedError), consumer.getErrors());
+        Assertions.assertEquals(List.of(), consumer.getWarnings());
+        Assertions.assertEquals(List.of(callbacks), consumer.getCallbacks());
+        Assertions.assertEquals(List.of(), consumer.getFaces());
+    }
+
+    @Test
+    void resetsGeometryDataCount() {
+        assertCounterReset("v 1.0 2.0 3.0", "v 4.0 5.0 6.0\nf 2 1 1",
+                "Vertex indices out of bounds: 1 -1 -1", "v", "v", "error");
+    }
+
+    @Test
+    void resetsTextureDataCount() {
+        assertCounterReset("vt 0.1 0.2", "v 1.0 2.0 3.0\nvt 0.3 0.4\nf 1/2 1/1 1/1",
+                "Vertex indices out of bounds: 0 1 -1", "vt", "v", "vt", "error");
+    }
+
+    @Test
+    void resetsNormalDataCount() {
+        assertCounterReset("vn 1.0 0.0 0.0", "v 1.0 2.0 3.0\nvn 0.0 1.0 0.0\nf 1//2 1//1 1//1",
+                "Vertex indices out of bounds: 0 -1 1", "vn", "v", "vn", "error");
+    }
+
+    @Test
+    void loadAfterError() {
+        final TestObjLoadConsumer consumer = new TestObjLoadConsumer();
+        final WmbObjLoader loader = new WmbObjLoader(consumer);
+
+        loader.load("v 1.0 2.0 invalid");
+        Assertions.assertEquals(List.of("Failed to parse float: invalid"), consumer.getErrors());
+        Assertions.assertEquals(List.of("error"), consumer.getCallbacks());
+
+        loader.load("v 4.0 5.0 6.0\nf 1 1 1");
+
+        Assertions.assertEquals(List.of("Failed to parse float: invalid"), consumer.getErrors());
+        Assertions.assertEquals(List.of(), consumer.getWarnings());
+        Assertions.assertEquals(List.of("error", "v", "f"), consumer.getCallbacks());
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Vertex(4.0f, 5.0f, 6.0f, 0.0f)),
+                consumer.getVertices());
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Face(0, -1, -1, 0, -1, -1, 0, -1, -1)),
+                consumer.getFaces());
+    }
+
+    @Test
+    void loadAfterWarning() {
+        final TestObjLoadConsumer consumer = new TestObjLoadConsumer();
+        final WmbObjLoader loader = new WmbObjLoader(consumer);
+
+        loader.load("o Cube\nv 1.0 2.0 3.0");
+        loader.load("v 4.0 5.0 6.0\nf 1 1 1");
+
+        Assertions.assertEquals(List.of(), consumer.getErrors());
+        Assertions.assertEquals(List.of("Type not implemented: o"), consumer.getWarnings());
+        Assertions.assertEquals(List.of("warning", "v", "v", "f"), consumer.getCallbacks());
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Vertex(1.0f, 2.0f, 3.0f, 0.0f),
+                new TestObjLoadConsumer.Vertex(4.0f, 5.0f, 6.0f, 0.0f)), consumer.getVertices());
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Face(0, -1, -1, 0, -1, -1, 0, -1, -1)),
+                consumer.getFaces());
+    }
+
+    @Test
+    void loadEmptySourceBetweenLoads() {
+        final TestObjLoadConsumer consumer = new TestObjLoadConsumer();
+        final WmbObjLoader loader = new WmbObjLoader(consumer);
+
+        loader.load("v 1.0 2.0 3.0");
+        loader.load("");
+        Assertions.assertEquals(List.of("v"), consumer.getCallbacks());
+
+        loader.load("v 4.0 5.0 6.0\nf 1 1 1");
+
+        Assertions.assertEquals(List.of(), consumer.getErrors());
+        Assertions.assertEquals(List.of(), consumer.getWarnings());
+        Assertions.assertEquals(List.of("v", "v", "f"), consumer.getCallbacks());
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Vertex(1.0f, 2.0f, 3.0f, 0.0f),
+                new TestObjLoadConsumer.Vertex(4.0f, 5.0f, 6.0f, 0.0f)), consumer.getVertices());
+        Assertions.assertEquals(List.of(new TestObjLoadConsumer.Face(0, -1, -1, 0, -1, -1, 0, -1, -1)),
+                consumer.getFaces());
+    }
 }
