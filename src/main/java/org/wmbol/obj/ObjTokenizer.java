@@ -23,16 +23,6 @@ final class ObjTokenizer {
         while ((currentIndex = nextIndex++) < sourceLength) {
             final char currentChar = source.charAt(currentIndex);
 
-            if (currentChar == '/') {
-                if (!tokenBuilder.isEmpty()) {
-                    tokens.append(tokenBuilder.toString());
-                    tokenBuilder.setLength(0);
-                }
-
-                tokens.append("/");
-                continue;
-            }
-
             if (charIsWhitespace(currentChar)) {
                 if (!tokenBuilder.isEmpty()) {
                     tokens.append(tokenBuilder.toString());
@@ -47,6 +37,16 @@ final class ObjTokenizer {
 
             if (inComment || currentChar == '#') {
                 inComment = true;
+                continue;
+            }
+
+            if (currentChar == '/') {
+                if (!tokenBuilder.isEmpty()) {
+                    tokens.append(tokenBuilder.toString());
+                    tokenBuilder.setLength(0);
+                }
+
+                tokens.append("/");
                 continue;
             }
 
@@ -71,6 +71,6 @@ final class ObjTokenizer {
 
     private boolean charCanBeToken(char c) {
         return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
-                c == '.' || c == '-' || c =='_';
+                c == '.' || c == '-' || c == '+' || c =='_';
     }
 }
